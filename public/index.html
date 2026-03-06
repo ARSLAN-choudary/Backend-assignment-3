@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Bookstore Dashboard</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f4f9;
+      color: #333;
+      padding: 20px;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .tabs {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 20px;
+      gap: 10px;
+    }
+
+    .tab {
+      padding: 10px 20px;
+      cursor: pointer;
+      background: #e0e0e0;
+      border-radius: 5px 5px 0 0;
+      font-weight: bold;
+      transition: background 0.3s;
+    }
+
+    .tab.active {
+      background: #4caf50;
+      color: white;
+    }
+
+    .tab-content {
+      display: none;
+      background: white;
+      padding: 20px;
+      border-radius: 0 5px 5px 5px;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-top: 10px;
+    }
+
+    th,
+    td {
+      border: 1px solid #ccc;
+      padding: 10px;
+      text-align: left;
+    }
+
+    th {
+      background: #4caf50;
+      color: white;
+    }
+
+    form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    input,
+    select {
+      padding: 8px;
+      width: 200px;
+    }
+
+    button {
+      padding: 8px 15px;
+      cursor: pointer;
+      background: #4caf50;
+      color: white;
+      border: none;
+      border-radius: 4px;
+    }
+
+    button:hover {
+      background: #45a049;
+    }
+
+    @media(max-width: 700px) {
+      form {
+        flex-direction: column;
+      }
+
+      input,
+      select {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>Bookstore Dashboard</h1>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="home">Home</div>
+    <div class="tab" data-tab="add">Add Book</div>
+  </div>
+
+  <!-- Home Tab -->
+  <div id="home" class="tab-content active">
+    <input type="text" id="searchTitle" placeholder="Search by title" style="width: 200px; margin-bottom:10px;">
+    <button onclick="loadBooks()">Search</button>
+    <button onclick="loadBooks(true)">Clear</button>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Author</th>
+          <th>Year</th>
+          <th>Genre</th>
+          <th>Pages</th>
+          <th>Price</th>
+          <th>In Stock</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="booksTable"></tbody>
+    </table>
+  </div>
+
+  <!-- Add Tab -->
+  <div id="add" class="tab-content">
+    <h2 id="formTitle">Add New Book</h2>
+    <form id="bookForm">
+      <input type="hidden" id="bookId" />
+      <input type="text" id="title" placeholder="Title" required />
+      <input type="text" id="author" placeholder="Author" required />
+      <input type="number" id="year" placeholder="Year" required />
+      <select id="genre" required>
+        <option value="">Select Genre</option>
+        <option>Fiction</option>
+        <option>Non-Fiction</option>
+        <option>Science</option>
+        <option>History</option>
+        <option>Biography</option>
+        <option>Mystery</option>
+        <option>Fantasy</option>
+        <option>Programming</option>
+      </select>
+      <input type="number" id="pages" placeholder="Pages" required />
+      <input type="number" step="0.01" id="price" placeholder="Price" required />
+      <label>In Stock <input type="checkbox" id="inStock" checked /></label>
+      <div style="width:100%; margin-top:10px;">
+        <button type="submit">Save</button>
+        <button type="button" onclick="resetForm()">Reset</button>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const apiUrl = "/api/books";
+
+    // Tabs functionality
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById(tab.dataset.tab).classList.add('active');
+        if (tab.dataset.tab === 'home') loadBooks();
+      });
+    });
+
+    // Load all books
+    async function loadBooks(clearSearch = false) {
+      const searchTitle = document.getElementById("searchTitle").value;
+      let url = apiUrl;
+      if (searchTitle && !clearSearch) url += `/search?title=${encodeURIComponent(searchTitle)}`;
+      const res = await fetch(url);
+      const books = await res.json();
+      const tbody = document.getElementById("booksTable");
+      tbody.innerHTML = "";
+      books.forEach(book => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+        <td>${book.title}</td>
+        <td>${book.author}</td>
+        <td>${book.year}</td>
+        <td>${book.genre}</td>
+        <td>${book.pages}</td>
+        <td>${book.price.toFixed(2)}</td>
+        <td>${book.inStock ? "Yes" : "No"}</td>
+        <td>
+          <button onclick='editBook("${book._id}")'>Edit</button>
+          <button onclick='deleteBook("${book._id}")'>Delete</button>
+        </td>
+      `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Delete book
+    async function deleteBook(id) {
+      if (!confirm("Are you sure?")) return;
+      await fetch(`${apiUrl}/${id}`, { method: "DELETE" });
+      loadBooks();
+    }
+
+    // Edit book
+    function editBook(id) {
+      fetch(`${apiUrl}/${id}`).then(res => res.json()).then(book => {
+        document.getElementById("bookId").value = book._id;
+        document.getElementById("title").value = book.title;
+        document.getElementById("author").value = book.author;
+        document.getElementById("year").value = book.year;
+        document.getElementById("genre").value = book.genre;
+        document.getElementById("pages").value = book.pages;
+        document.getElementById("price").value = book.price;
+        document.getElementById("inStock").checked = book.inStock;
+        document.querySelector('.tab.active').classList.remove('active');
+        document.getElementById('add').classList.add('active');
+        document.querySelector('.tab[data-tab="add"]').classList.add('active');
+        document.getElementById("formTitle").innerText = "Edit Book";
+      });
+    }
+
+    // Save book
+    async function saveBook(e) {
+      e.preventDefault();
+      const id = document.getElementById("bookId").value;
+      const bookData = {
+        title: document.getElementById("title").value,
+        author: document.getElementById("author").value,
+        year: Number(document.getElementById("year").value),
+        genre: document.getElementById("genre").value,
+        pages: Number(document.getElementById("pages").value),
+        price: Number(document.getElementById("price").value),
+        inStock: document.getElementById("inStock").checked
+      };
+      if (id) {
+        await fetch(`${apiUrl}/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(bookData)
+        });
+      } else {
+        await fetch(apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(bookData)
+        });
+      }
+      resetForm();
+      loadBooks();
+      // switch to home tab
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+      document.querySelector('.tab[data-tab="home"]').classList.add('active');
+      document.getElementById('home').classList.add('active');
+    }
+
+    function resetForm() {
+      document.getElementById("bookForm").reset();
+      document.getElementById("bookId").value = "";
+      document.getElementById("formTitle").innerText = "Add New Book";
+    }
+
+    document.getElementById("bookForm").addEventListener("submit", saveBook);
+
+    // Initial load
+    loadBooks();
+  </script>
+
+</body>
+
+</html>
